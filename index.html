@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traffic Controller - Пиксельная Аркада</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="hud">
+        <div class="hud-left">
+            <div class="hud-item">
+                <span class="hud-label">Жизни:</span>
+                <span id="lives" class="hud-value">5</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Очки:</span>
+                <span id="score" class="hud-value">0</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Множитель:</span>
+                <span id="multiplier" class="hud-value">x1.0</span>
+            </div>
+        </div>
+        <div class="hud-center">
+             <div id="nextEventTimer" class="hud-item"></div>
+        </div>
+        <div class="hud-right">
+            <div id="event-warning" class="event-warning hidden"></div>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="controls-hint">
+            <div class="hint-top">W</div>
+            <div class="hint-left">A</div>
+            <div class="hint-right">D</div>
+            <div class="hint-bottom">S</div>
+        </div>
+        
+        <div id="gameOver" class="game-over hidden">
+            <h2>Игра окончена!</h2>
+            <p>Финальный счёт: <span id="finalScore">0</span></p>
+            <button onclick="location.reload()">Играть снова</button>
+        </div>
+    </div>
+    
+    <div id="startScreen" class="start-screen">
+            <div class="start-screen-grid"></div>
+            <div class="menu-window" id="menuWindow">
+                <div class="menu-header" id="menuHeader">
+                    <div class="menu-title">TRAFFIC CONTROL SYSTEM</div>
+                </div>
+                
+                <div class="menu-content">
+                    <div class="start-hero">
+                        <h1>Traffic City</h1>
+                        <p>Управление перекрестком через систему светофоров</p>
+                        <div class="hero-sub">Пиксельная аркада про дороги, машины и порядок на перекрестке</div>
+                    </div>
+                    
+                    <div class="start-actions">
+                        <button class="play-btn ghost" id="btnGuide" onclick="openGuide()">Руководство</button>
+                        <button class="play-btn primary" onclick="startGame()">Играть</button>
+                        <button class="play-btn ghost" id="btnEvents" onclick="openEvents()">Ивенты</button>
+                    </div>
+                </div>
+                
+                <div id="panelGuide" class="draggable-panel hidden">
+                <div class="panel-header" id="panelGuideHeader">
+                    <div class="panel-title">Руководство</div>
+                    <button class="panel-close" onclick="closePanel('panelGuide')">×</button>
+                </div>
+                <div class="panel-content-wrapper">
+                    <div class="panel-content">
+                        <ul class="panel-list">
+                            <li><strong>Управление:</strong> Клавиши W / A / S / D переключают светофоры в соответствующих направлениях (верх/лево/право/низ). Клик по светофору на карте также переключает его состояние.</li>
+                            <li><strong>Цель игры:</strong> Управляй светофорами, чтобы предотвратить столкновения машин на перекрестке. Чем дольше играешь без аварий, тем выше множитель очков.</li>
+                            <li><strong>Злые водители:</strong> Если водитель становится злым (показывает эмодзи 😠), он может игнорировать светофоры. Если злой водитель стоит перед другой машиной более 5 секунд, он таранит её и оба взрываются.</li>
+                            <li><strong>Спецтранспорт:</strong> Машины с сиреной (фиолетовые) всегда едут на красный свет. Пропускай их, чтобы избежать столкновений.</li>
+                            <li><strong>Призрачные машины:</strong> Во время события "Призрачные волны" появляются полупрозрачные машины, которые проходят сквозь обычные и не сталкиваются.</li>
+                            <li><strong>Советы:</strong> Включай зеленый свет для группы машин, следи за потоками со всех сторон, не забывай про спецтранспорт и злых водителей.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="panelEvents" class="draggable-panel hidden">
+                <div class="panel-header" id="panelEventsHeader">
+                    <div class="panel-title">Ивенты</div>
+                    <button class="panel-close" onclick="closePanel('panelEvents')">×</button>
+                </div>
+                <div class="panel-content-wrapper">
+                    <div class="panel-content">
+                        <ul class="panel-list">
+                            <li><strong>Ускорение</strong> — все машины движутся значительно быстрее, интервал спавна уменьшается.</li>
+                            <li><strong>Медленное движение</strong> — скорость всех машин снижается вдвое, движение становится более предсказуемым.</li>
+                            <li><strong>Темнота</strong> — на экран накладывается черный оверлей с 90% непрозрачностью, видимость резко падает.</li>
+                            <li><strong>Туман</strong> — белый оверлей с размытием закрывает экран, затрудняя видимость дороги и машин.</li>
+                            <li><strong>Инверсия</strong> — логика светофоров инвертируется: зеленый означает остановку, красный — движение.</li>
+                            <li><strong>Двойной поток</strong> — машины появляются в два раза чаще, создавая интенсивный трафик.</li>
+                            <li><strong>Призрачные волны</strong> — большинство машин становятся призраками: полупрозрачные, светящиеся, проходят сквозь обычные машины и не сталкиваются.</li>
+                            <li><strong>Аварийные службы</strong> — увеличивается вероятность появления спецтранспорта с сиреной, который едет на красный.</li>
+                            <li><strong>Дальтонизм</strong> — все светофоры отображаются желтым цветом, невозможно различить красный и зеленый.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Админ панель -->
+    <button id="adminAbuseBtn" class="admin-btn" onclick="toggleAdminPanel()">Админ абуз</button>
+    <div id="adminPanel" class="admin-panel hidden">
+        <div class="admin-panel__header">
+            <div class="admin-panel__title">Админ абуз</div>
+            <button class="admin-panel__close" onclick="toggleAdminPanel()">×</button>
+        </div>
+        <div class="admin-panel__row">
+            <label for="adminSpeed">Скорость (0.5–3)</label>
+            <input id="adminSpeed" type="range" min="0.5" max="3" step="0.1" value="1">
+            <div class="admin-panel__value" id="adminSpeedValue">1.0x</div>
+        </div>
+        <div class="admin-panel__row">
+            <label for="adminSpawn">Спавн (0.5–3)</label>
+            <input id="adminSpawn" type="range" min="0.5" max="3" step="0.1" value="1">
+            <div class="admin-panel__value" id="adminSpawnValue">1.0x</div>
+        </div>
+        <div class="admin-panel__row">
+            <label for="adminEvent">Ивент</label>
+            <select id="adminEvent">
+                <option value="none">Нет</option>
+                <option value="acceleration">Ускорение</option>
+                <option value="slow_traffic">Медленное движение</option>
+                <option value="darkness">Темнота</option>
+                <option value="fog">Туман</option>
+                <option value="inversion">Инверсия</option>
+                <option value="double_traffic">Двойной поток</option>
+                <option value="ghost_waves">Призрачные волны</option>
+                <option value="emergency">Аварийные службы</option>
+                <option value="color_blindness">Дальтонизм</option>
+            </select>
+        </div>
+        <div class="admin-panel__actions">
+            <button class="play-btn primary" onclick="applyAdminSettings()">Применить</button>
+        </div>
+    </div>
+    
+    <script type="module" src="js/game.js"></script>
+</body>
+</html>
+
